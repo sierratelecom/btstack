@@ -177,6 +177,11 @@ static hci_stack_t   hci_stack_static;
 #endif
 static hci_stack_t * hci_stack = NULL;
 
+#if !defined(HAVE_PLATFORM_IPHONE_OS) && !defined (HAVE_HOST_CONTROLLER_API)
+// iMatrix: HCI_Reset queued; arm its resend timer when the packet is actually sent.
+static bool imx_reset_resend_arm_on_sent = false;
+#endif
+
 #ifdef ENABLE_CLASSIC
 // default name
 static const char * default_classic_name = "BTstack 00:00:00:00:00:00";
@@ -1219,10 +1224,15 @@ static void hci_initializing_run(void){
             hci_state_reset();
 
 #if !defined(HAVE_PLATFORM_IPHONE_OS) && !defined (HAVE_HOST_CONTROLLER_API)
-            // prepare reset if command complete not received in 100ms
-            btstack_run_loop_set_timer(&hci_stack->timeout, HCI_RESET_RESEND_TIMEOUT_MS);
-            btstack_run_loop_set_timer_handler(&hci_stack->timeout, hci_initialization_timeout_handler);
-            btstack_run_loop_add_timer(&hci_stack->timeout);
+            // iMatrix: arm the resend timer when the reset has actually been sent
+            // (HCI_EVENT_TRANSPORT_PACKET_SENT), not here when it is queued. If the
+            // run loop is blocked between queueing and sending, a timer armed here
+            // is already overdue at send time, so a second HCI_Reset goes out right
+            // behind the first. The controller answers the first, receives the next
+            // command while still handling the second, and raises Hardware Error
+            // 0x06 (captured on an FC-1 with a 4.7 s startup stall).
+            btstack_run_loop_remove_timer(&hci_stack->timeout);
+            imx_reset_resend_arm_on_sent = true;
 #endif
             // send command
             hci_stack->substate = HCI_INIT_W4_SEND_RESET;
@@ -2758,6 +2768,18 @@ static void event_handler(uint8_t *packet, uint16_t size){
                 log_error("Synchronous HCI Transport shouldn't send HCI_EVENT_TRANSPORT_PACKET_SENT");
                 return; // instead of break: to avoid re-entering hci_run()
             }
+#if !defined(HAVE_PLATFORM_IPHONE_OS) && !defined (HAVE_HOST_CONTROLLER_API)
+            // iMatrix: start the HCI_Reset resend timeout now that the reset is on the wire.
+            if (imx_reset_resend_arm_on_sent
+                && (hci_stack->state == HCI_STATE_INITIALIZING)
+                && (hci_stack->substate == HCI_INIT_W4_SEND_RESET)){
+                imx_reset_resend_arm_on_sent = false;
+                btstack_run_loop_remove_timer(&hci_stack->timeout);
+                btstack_run_loop_set_timer(&hci_stack->timeout, HCI_RESET_RESEND_TIMEOUT_MS);
+                btstack_run_loop_set_timer_handler(&hci_stack->timeout, hci_initialization_timeout_handler);
+                btstack_run_loop_add_timer(&hci_stack->timeout);
+            }
+#endif
             hci_stack->acl_fragmentation_tx_active = 0;
             if (hci_stack->acl_fragmentation_total_size) break;
             hci_release_packet_buffer();

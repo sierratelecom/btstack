@@ -319,7 +319,10 @@ static int btstack_uart_posix_open(void){
     const uint32_t baudrate  = uart_config->baudrate;
 
     struct termios toptions;
-    int flags = O_RDWR | O_NOCTTY | O_NONBLOCK;
+    // iMatrix: O_CLOEXEC so helper processes spawned by the application (udhcpc,
+    // ssh tunnel, shell scripts) do not inherit the controller UART and keep it open
+    // after the application exits or restarts.
+    int flags = O_RDWR | O_NOCTTY | O_NONBLOCK | O_CLOEXEC;
     int fd = open(device_name, flags);
     if (fd == -1)  {
         log_error("Unable to open port %s", device_name);
