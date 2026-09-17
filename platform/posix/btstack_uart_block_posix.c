@@ -436,3 +436,9 @@ static const btstack_uart_block_t btstack_uart_posix = {
 const btstack_uart_block_t * btstack_uart_block_posix_instance(void){
 	return &btstack_uart_posix;
 }
+
+/* iMatrix diagnostic accessors (read-only). */
+btstack_data_source_t * imx_diag_uart_data_source(void){ return &transport_data_source; }
+uint16_t imx_diag_uart_read_bytes_len(void){ return read_bytes_len; }
+int      imx_diag_uart_write_bytes_len(void){ return write_bytes_len; }
+

@@ -6338,3 +6338,9 @@ void hci_simulate_working_fuzz(void){
     hci_stack->num_cmd_packets = 255;
 }
 #endif
+/* iMatrix diagnostic accessors (read-only). */
+int imx_diag_hci_state(void){ return hci_stack ? (int) hci_stack->state : -1; }
+int imx_diag_hci_substate(void){ return hci_stack ? (int) hci_stack->substate : -1; }
+int imx_diag_hci_num_cmd_packets(void){ return hci_stack ? (int) hci_stack->num_cmd_packets : -1; }
+btstack_timer_source_t * imx_diag_hci_timeout_timer(void){ return hci_stack ? &hci_stack->timeout : NULL; }
+

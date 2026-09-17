@@ -331,3 +331,9 @@ const btstack_run_loop_t * btstack_run_loop_posix_get_instance(void){
     return &btstack_run_loop_posix;
 }
 
+/* iMatrix diagnostic accessors (read-only). */
+btstack_linked_list_t imx_diag_run_loop_data_sources(void){ return data_sources; }
+int imx_diag_run_loop_data_sources_modified(void){ return data_sources_modified; }
+btstack_linked_list_t imx_diag_run_loop_timers(void){ return timers; }
+uint32_t imx_diag_run_loop_now_ms(void){ return btstack_run_loop_posix_get_time_ms(); }
+

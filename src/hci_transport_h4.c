@@ -746,3 +746,10 @@ const hci_transport_t * hci_transport_h4_instance(const btstack_uart_block_t * u
     btstack_uart = uart_driver;
     return &hci_transport_h4;
 }
+
+/* iMatrix diagnostic accessors (read-only). */
+int      imx_diag_h4_state(void){ return (int) h4_state; }
+uint16_t imx_diag_h4_bytes_to_read(void){ return bytes_to_read; }
+uint16_t imx_diag_h4_read_pos(void){ return read_pos; }
+int      imx_diag_h4_tx_state(void){ return (int) tx_state; }
+

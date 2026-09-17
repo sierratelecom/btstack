@@ -392,4 +392,7 @@ static const btstack_chipset_t btstack_chipset_cc256x = {
 const btstack_chipset_t * btstack_chipset_cc256x_instance(void){
     return &btstack_chipset_cc256x;
 }
+/* iMatrix diagnostic accessors (read-only). */
+uint32_t imx_diag_cc256x_script_offset(void){ return init_script_offset; }
+uint32_t imx_diag_cc256x_script_size(void){ return init_script_size; }
 
