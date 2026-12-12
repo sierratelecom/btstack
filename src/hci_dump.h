@@ -75,9 +75,15 @@ typedef enum {
 void hci_dump_open(const char *filename, hci_dump_format_t format);
 
 /*
- * @brief 
+ * @brief
  */
 void hci_dump_set_max_packets(int packets); // -1 for unlimited
+
+/*
+ * @brief Set maximum file size in bytes. When exceeded, file is truncated and restarted.
+ *        0 = unlimited (default).
+ */
+void hci_dump_set_max_file_size(uint32_t max_bytes);
 
 /*
  * @brief 

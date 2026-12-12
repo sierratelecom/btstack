@@ -114,6 +114,8 @@ static int dump_format;
 static char time_string[40];
 static int  max_nr_packets = -1;
 static int  nr_packets = 0;
+static uint32_t max_dump_file_size = 0;
+static uint32_t dump_file_bytes = 0;
 #endif
 
 #if defined(HAVE_POSIX_FILE_IO) || defined (ENABLE_SEGGER_RTT)
@@ -163,6 +165,10 @@ void hci_dump_open(const char *filename, hci_dump_format_t format){
 #ifdef HAVE_POSIX_FILE_IO
 void hci_dump_set_max_packets(int packets){
     max_nr_packets = packets;
+}
+
+void hci_dump_set_max_file_size(uint32_t max_bytes){
+    max_dump_file_size = max_bytes;
 }
 #endif
 
@@ -283,6 +289,15 @@ void hci_dump_packet(uint8_t packet_type, uint8_t in, uint8_t *packet, uint16_t 
         }
         nr_packets++;
     }
+    // don't grow bigger than max_dump_file_size
+    if (dump_format != HCI_DUMP_STDOUT && max_dump_file_size > 0){
+        if (dump_file_bytes >= max_dump_file_size){
+            lseek(dump_file, 0, SEEK_SET);
+            int res = ftruncate(dump_file, 0);
+            UNUSED(res);
+            dump_file_bytes = 0;
+        }
+    }
 #endif
 
     if (dump_format == HCI_DUMP_STDOUT){
@@ -342,6 +357,7 @@ void hci_dump_packet(uint8_t packet_type, uint8_t in, uint8_t *packet, uint16_t 
     res = write (dump_file, &header, header_len);
     res = write (dump_file, packet, len );
     UNUSED(res);
+    dump_file_bytes += header_len + len;
 #endif
 
 #ifdef ENABLE_SEGGER_RTT
