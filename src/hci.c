@@ -2190,6 +2190,15 @@ static void handle_command_complete_event(uint8_t * packet, uint16_t size){
     }
 }
 
+#ifdef ENABLE_LE_CENTRAL
+// a direct connect has ended without a connection: allow the next gap_connect
+static void hci_le_direct_connect_done(void){
+    if (hci_stack->le_connecting_request != LE_CONNECTING_DIRECT) return;
+    hci_stack->le_connecting_state   = LE_CONNECTING_IDLE;
+    hci_stack->le_connecting_request = LE_CONNECTING_IDLE;
+}
+#endif
+
 #ifdef ENABLE_BLE
 static void event_handle_le_connection_complete(const uint8_t * packet){
     bd_addr_t addr;
@@ -2205,6 +2214,7 @@ static void event_handle_le_connection_complete(const uint8_t * packet){
 #ifdef ENABLE_LE_CENTRAL
     // handle error: error is reported only to the initiator -> outgoing connection
     if (packet[3]){
+        hci_le_direct_connect_done();
 
         // handle cancelled outgoing connection
         // "If the cancellation was successful then, after the Command Complete event for the LE_Create_Connection_Cancel command,
@@ -2216,6 +2226,11 @@ static void event_handle_le_connection_complete(const uint8_t * packet){
                 hci_stack->le_connecting_state   = LE_CONNECTING_IDLE;
             }
             // get outgoing connection conn struct for direct connect
+            conn = gap_get_outgoing_connection();
+        }
+
+        // the address may be missing for other errors, too
+        if (conn == NULL){
             conn = gap_get_outgoing_connection();
         }
 
@@ -2343,6 +2358,7 @@ static void event_handler(uint8_t *packet, uint16_t size){
 #ifdef ENABLE_LE_CENTRAL
                     if (hci_is_le_connection_type(addr_type)){
                         hci_stack->le_connecting_state = LE_CONNECTING_IDLE;
+                        hci_le_direct_connect_done();
                     }
 #endif
                     // error => outgoing connection failed
@@ -5381,6 +5397,7 @@ uint8_t gap_connect_cancel(void){
     switch (conn->state){
         case SEND_CREATE_CONNECTION:
             // skip sending create connection and emit event instead
+            hci_le_direct_connect_done();
             hci_emit_le_connection_complete(conn->address_type, conn->address, 0, ERROR_CODE_UNKNOWN_CONNECTION_IDENTIFIER);
             btstack_linked_list_remove(&hci_stack->connections, (btstack_linked_item_t *) conn);
             btstack_memory_hci_connection_free( conn );
