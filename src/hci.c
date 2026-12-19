@@ -5368,6 +5368,8 @@ uint8_t gap_connect(const bd_addr_t addr, bd_addr_type_t addr_type){
     }
 
     log_info("gap_connect: context exists with state %u", conn->state);
+    // only an open connection can be reported as connected, not one that is being cancelled or disconnected
+    if (conn->state != OPEN) return ERROR_CODE_COMMAND_DISALLOWED;
     hci_emit_le_connection_complete(conn->address_type, conn->address, conn->con_handle, ERROR_CODE_SUCCESS);
     hci_run();
     return ERROR_CODE_SUCCESS;
@@ -5382,6 +5384,7 @@ static hci_connection_t * gap_get_outgoing_connection(void){
         switch (conn->state){
             case SEND_CREATE_CONNECTION:
             case SENT_CREATE_CONNECTION:
+            case SEND_CANCEL_CONNECTION:
             case SENT_CANCEL_CONNECTION:
                 return conn;
             default:
