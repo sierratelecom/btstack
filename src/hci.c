@@ -2737,6 +2737,11 @@ static void event_handler(uint8_t *packet, uint16_t size){
             }
 
             conn = hci_connection_for_handle(handle);
+            if ((conn == NULL) && (hci_stack->state == HCI_STATE_HALTING)){
+                // iMatrix: already reported when the disconnect command was sent
+                hci_run();
+                return;
+            }
             if (!conn) break;
             // mark connection for shutdown
             conn->state = RECEIVED_DISCONNECTION_COMPLETE;
@@ -3424,6 +3429,12 @@ static void hci_power_transition_to_initializing(void){
     hci_stack->hci_packet_buffer_reserved = 0;
     hci_stack->state = HCI_STATE_INITIALIZING;
     hci_stack->substate = HCI_INIT_SEND_RESET;
+#ifdef ENABLE_LE_PERIPHERAL
+    // iMatrix: the controller forgets its advertising setup in the reset. Send again what was set before
+    if (hci_stack->le_advertisements_interval_max != 0u) hci_stack->le_advertisements_todo |= LE_ADVERTISEMENT_TASKS_SET_PARAMS;
+    if (hci_stack->le_advertisements_data != NULL) hci_stack->le_advertisements_todo |= LE_ADVERTISEMENT_TASKS_SET_ADV_DATA;
+    if (hci_stack->le_scan_response_data != NULL) hci_stack->le_advertisements_todo |= LE_ADVERTISEMENT_TASKS_SET_SCAN_DATA;
+#endif
 }
 
 // returns error

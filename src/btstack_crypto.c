@@ -1085,6 +1085,11 @@ static void btstack_crypto_event_handler(uint8_t packet_type, uint16_t cid, uint
 
     switch (hci_event_packet_get_type(packet)){
         case BTSTACK_EVENT_STATE:
+            if (btstack_event_state_get_state(packet) == HCI_STATE_OFF){
+                // iMatrix: after hci_power_off_now() the answer does not come anymore. The request stays in the list
+                // and is started again when the stack is working
+                btstack_crypto_wait_for_hci_result = false;
+            }
             if (btstack_event_state_get_state(packet) != HCI_STATE_HALTING) break;
             if (!btstack_crypto_wait_for_hci_result) break;
             // request stack to defer shutdown a bit

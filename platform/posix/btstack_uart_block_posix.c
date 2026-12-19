@@ -336,6 +336,7 @@ static int btstack_uart_posix_open(void){
     
     if (tcgetattr(fd, &toptions) < 0) {
         log_error("Couldn't get term attributes");
+        close(fd);
         return -1;
     }
     
@@ -360,6 +361,7 @@ static int btstack_uart_posix_open(void){
 
     if(tcsetattr(fd, TCSANOW, &toptions) < 0) {
         log_error("Couldn't set term attributes");
+        close(fd);
         return -1;
     }
 
@@ -368,6 +370,8 @@ static int btstack_uart_posix_open(void){
     
     // also set baudrate
     if (btstack_uart_posix_set_baudrate(baudrate) < 0){
+        close(fd);
+        transport_data_source.source.fd = -1;
         return -1;
     }
 
