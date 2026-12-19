@@ -58,6 +58,11 @@
 #include <IOKit/serial/ioss.h>
 #endif
 
+// iMatrix: wait after open, 0 for a UART that is not an USB adapter
+#ifndef BTSTACK_UART_POSIX_OPEN_DELAY_US
+#define BTSTACK_UART_POSIX_OPEN_DELAY_US 100000
+#endif
+
 // uart config
 static const btstack_uart_config_t * uart_config;
 
@@ -371,8 +376,10 @@ static int btstack_uart_posix_open(void){
     btstack_run_loop_set_data_source_handler(&transport_data_source, &hci_uart_posix_process);
     btstack_run_loop_add_data_source(&transport_data_source);
 
+#if BTSTACK_UART_POSIX_OPEN_DELAY_US > 0
     // wait a bit - at least cheap FTDI232 clones might send the first byte out incorrectly
-    usleep(100000);
+    usleep(BTSTACK_UART_POSIX_OPEN_DELAY_US);
+#endif
 
     return 0;
 } 
@@ -381,6 +388,15 @@ static int btstack_uart_posix_close_new(void){
 
     // first remove run loop handler
     btstack_run_loop_remove_data_source(&transport_data_source);
+
+    // iMatrix: a block that was not written must not go out after the next open
+    write_bytes_len = 0;
+    btstack_run_loop_disable_data_source_callbacks(&transport_data_source, DATA_SOURCE_CALLBACK_WRITE);
+
+    // iMatrix: drop unsent bytes. When the controller holds CTS, close() would wait for them
+    if (transport_data_source.source.fd >= 0){
+        tcflush(transport_data_source.source.fd, TCIOFLUSH);
+    }
     
     // then close device 
     close(transport_data_source.source.fd);

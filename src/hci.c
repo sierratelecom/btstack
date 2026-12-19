@@ -3612,6 +3612,42 @@ int hci_power_control(HCI_POWER_MODE power_mode){
     return 0;
 }
 
+// iMatrix: power off without help from the controller. HCI_POWER_OFF needs a command credit to leave
+// HCI_STATE_HALTING, which a controller that hangs never gives.
+void hci_power_off_now(void){
+    log_info("hci_power_off_now, current mode %u", hci_stack->state);
+
+    if (hci_stack->state != HCI_STATE_OFF){
+        btstack_run_loop_remove_timer(&hci_stack->timeout);
+
+        // without a credit, the handlers of the events below cannot make hci_run() send commands
+        hci_stack->num_cmd_packets = 0;
+
+#ifdef ENABLE_BLE
+#ifdef ENABLE_LE_CENTRAL
+        // free whitelist entries, as HCI_STATE_HALTING does
+        while (hci_stack->le_whitelist){
+            whitelist_entry_t * entry = (whitelist_entry_t*) hci_stack->le_whitelist;
+            btstack_linked_list_remove(&hci_stack->le_whitelist, (btstack_linked_item_t *) entry);
+            btstack_memory_whitelist_entry_free(entry);
+        }
+#endif
+#endif
+        // report and free all connections. A handler may already remove the one that is reported
+        while (hci_stack->connections){
+            hci_connection_t * connection = (hci_connection_t*) hci_stack->connections;
+            hci_emit_disconnection_complete(connection->con_handle, 0x16); // terminated by local host
+            if (hci_stack->connections == (btstack_linked_item_t *) connection){
+                hci_shutdown_connection(connection);
+            }
+        }
+
+        hci_power_control_off();
+    }
+
+    hci_emit_state();
+}
+
 
 #ifdef ENABLE_CLASSIC
 

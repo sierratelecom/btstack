@@ -1063,6 +1063,12 @@ int  hci_power_control(HCI_POWER_MODE mode);
  */
 void hci_close(void);
 
+/**
+ * iMatrix: power off at once, for a controller that does not answer. Reports every connection as
+ * disconnected and always ends with the state event HCI_STATE_OFF. Do not call it from a packet handler.
+ */
+void hci_power_off_now(void);
+
 
 // Callback registration
 
